@@ -13,12 +13,27 @@ export const createContactRequestSchema = z.object({
     }
 );
 
+// Schema for validating the identify response structure
+export const identifyResponseSchema = z.object({
+    contact: z.object({
+        primaryContatctId: z.number(),
+        emails: z.array(z.string()),
+        phoneNumbers: z.array(z.string()),
+        secondaryContactIds: z.array(z.number())
+    })
+});
+
 // Type inference for TypeScript
 export type CreateContactRequest = z.infer<typeof createContactRequestSchema>;
+export type IdentifyResponse = z.infer<typeof identifyResponseSchema>;
 
 // Validation functions
 export const validateCreateContactRequest = (data: unknown) => {
     return createContactRequestSchema.parse(data);
+};
+
+export const validateIdentifyResponse = (data: unknown) => {
+    return identifyResponseSchema.parse(data);
 };
 
 export class AppError extends Error {
