@@ -2,11 +2,18 @@ import { Request, Response } from 'express';
 import { IdentifyController } from '../IdentifyController';
 import { jest, describe, it, expect, beforeEach } from '@jest/globals';
 
-
 // Mock the validation function
 jest.mock('../../validation/contacts.validation', () => ({
     validateCreateContactRequest: jest.fn(),
     onCatchError: jest.fn(),
+}));
+
+// Mock the IdentifyService
+const mockIdentify = jest.fn() as jest.MockedFunction<any>;
+jest.mock('../../services/IdentifyService', () => ({
+    IdentifyService: jest.fn().mockImplementation(() => ({
+        identify: mockIdentify,
+    })),
 }));
 
 describe('IdentifyController', () => {
@@ -33,11 +40,21 @@ describe('IdentifyController', () => {
     });
 
     describe('identify', () => {
-        it('should return 200 with validated data when request body is valid', async () => {
+        it('should return 200 with service result when request body is valid', async () => {
             // Arrange
             const validData = { email: 'test@example.com' };
+            const serviceResult = {
+                contact: {
+                    primaryContatctId: 1,
+                    emails: ['test@example.com'],
+                    phoneNumbers: [],
+                    secondaryContactIds: []
+                }
+            };
+            
             const { validateCreateContactRequest } = require('../../validation/contacts.validation');
             (validateCreateContactRequest as jest.Mock).mockReturnValue(validData);
+            mockIdentify.mockResolvedValue(serviceResult);
 
             mockRequest.body = validData;
 
@@ -46,18 +63,26 @@ describe('IdentifyController', () => {
 
             // Assert
             expect(validateCreateContactRequest).toHaveBeenCalledWith(validData);
+            expect(mockIdentify).toHaveBeenCalledWith(validData);
             expect(mockStatus).toHaveBeenCalledWith(200);
-            expect(mockJson).toHaveBeenCalledWith({
-                message: 'Request validated successfully',
-                data: validData,
-            });
+            expect(mockJson).toHaveBeenCalledWith(serviceResult);
         });
 
-        it('should return 200 with validated data when request has phone number', async () => {
+        it('should return 200 with service result when request has phone number', async () => {
             // Arrange
             const validData = { phoneNumber: '+1234567890' };
+            const serviceResult = {
+                contact: {
+                    primaryContatctId: 1,
+                    emails: [],
+                    phoneNumbers: ['+1234567890'],
+                    secondaryContactIds: []
+                }
+            };
+            
             const { validateCreateContactRequest } = require('../../validation/contacts.validation');
             (validateCreateContactRequest as jest.Mock).mockReturnValue(validData);
+            mockIdentify.mockResolvedValue(serviceResult);
 
             mockRequest.body = validData;
 
@@ -66,21 +91,29 @@ describe('IdentifyController', () => {
 
             // Assert
             expect(validateCreateContactRequest).toHaveBeenCalledWith(validData);
+            expect(mockIdentify).toHaveBeenCalledWith(validData);
             expect(mockStatus).toHaveBeenCalledWith(200);
-            expect(mockJson).toHaveBeenCalledWith({
-                message: 'Request validated successfully',
-                data: validData,
-            });
+            expect(mockJson).toHaveBeenCalledWith(serviceResult);
         });
 
-        it('should return 200 with validated data when request has both email and phone number', async () => {
+        it('should return 200 with service result when request has both email and phone number', async () => {
             // Arrange
             const validData = {
                 email: 'test@example.com',
                 phoneNumber: '+1234567890'
             };
+            const serviceResult = {
+                contact: {
+                    primaryContatctId: 1,
+                    emails: ['test@example.com'],
+                    phoneNumbers: ['+1234567890'],
+                    secondaryContactIds: []
+                }
+            };
+            
             const { validateCreateContactRequest } = require('../../validation/contacts.validation');
             (validateCreateContactRequest as jest.Mock).mockReturnValue(validData);
+            mockIdentify.mockResolvedValue(serviceResult);
 
             mockRequest.body = validData;
 
@@ -89,11 +122,9 @@ describe('IdentifyController', () => {
 
             // Assert
             expect(validateCreateContactRequest).toHaveBeenCalledWith(validData);
+            expect(mockIdentify).toHaveBeenCalledWith(validData);
             expect(mockStatus).toHaveBeenCalledWith(200);
-            expect(mockJson).toHaveBeenCalledWith({
-                message: 'Request validated successfully',
-                data: validData,
-            });
+            expect(mockJson).toHaveBeenCalledWith(serviceResult);
         });
 
         it('should call onCatchError when validation fails with invalid email', async () => {
@@ -151,6 +182,25 @@ describe('IdentifyController', () => {
             // Assert
             expect(validateCreateContactRequest).toHaveBeenCalledWith(invalidData);
             expect(onCatchError).toHaveBeenCalledWith(validationError, mockResponse);
+        });
+
+        it('should call onCatchError when service throws an error', async () => {
+            // Arrange
+            const validData = { email: 'test@example.com' };
+            const serviceError = new Error('Service error');
+            const { validateCreateContactRequest, onCatchError } = require('../../validation/contacts.validation');
+            (validateCreateContactRequest as jest.Mock).mockReturnValue(validData);
+            mockIdentify.mockRejectedValue(serviceError);
+
+            mockRequest.body = validData;
+
+            // Act
+            await IdentifyController.identify(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(validateCreateContactRequest).toHaveBeenCalledWith(validData);
+            expect(mockIdentify).toHaveBeenCalledWith(validData);
+            expect(onCatchError).toHaveBeenCalledWith(serviceError, mockResponse);
         });
 
         it('should call onCatchError when validation throws any other error', async () => {
