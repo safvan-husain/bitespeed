@@ -1,9 +1,12 @@
 import express, { Request, Response } from 'express';
 import dotenv from 'dotenv';
+dotenv.config();
+
 import { initializeDatabase, testConnection } from './database/init';
 import { ContactRepository } from './database/ContactRepository';
+import { IdentifyController } from './controllers/IdentifyController';
 
-dotenv.config();
+
 
 const app = express();
 const PORT = process.env.PORT ?? 3000;
@@ -13,15 +16,17 @@ app.use(express.json());
 // Initialize database on startup
 async function startServer() {
     try {
-        // Test database connection
+       
+
+        // Initialize database tables
+        await initializeDatabase();
+
+ // Test database connection
         const isConnected = await testConnection();
         if (!isConnected) {
             console.error('Failed to connect to database. Please check your configuration.');
             process.exit(1);
         }
-
-        // Initialize database tables
-        await initializeDatabase();
 
         // Start the server
         app.listen(PORT, () => {
@@ -36,6 +41,8 @@ async function startServer() {
 app.get('/', (req: Request, res: Response) => {
     res.send('Hello from TypeScript backend!');
 });
+
+app.post('/identify', IdentifyController.identify);
 
 // Basic contact endpoints for testing
 const contactRepo = new ContactRepository();
