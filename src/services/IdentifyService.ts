@@ -82,10 +82,39 @@ export class IdentifyService {
     // Get all linked contacts (including the primary contact)
     const allLinkedContacts = await this.contactRepository.findLinkedContacts(primaryContact.id!);
 
+    // Check if we need to create a new secondary contact
+    let newSecondaryContact: Contact | null = null;
+    const hasNewEmail = email && !allLinkedContacts.some(contact => contact.email === email);
+    const hasNewPhone = phoneNumber && !allLinkedContacts.some(contact => contact.phoneNumber === phoneNumber);
+
+    // Only create new secondary contact if there's new information
+    if (hasNewEmail || hasNewPhone) {
+      const createData: any = {
+        linkPrecedence: 'secondary',
+        linkedId: primaryContact.id
+      };
+      
+      if (hasNewEmail) {
+        createData.email = email;
+      }
+      
+      if (hasNewPhone) {
+        createData.phoneNumber = phoneNumber;
+      }
+
+      newSecondaryContact = await this.contactRepository.create(createData);
+    }
+
+    // Get updated list of linked contacts if we created a new one
+    let finalLinkedContacts = allLinkedContacts;
+    if (newSecondaryContact) {
+      finalLinkedContacts = await this.contactRepository.findLinkedContacts(primaryContact.id!);
+    }
+
     // Extract unique emails and phone numbers
-    const emails = this.extractUniqueEmails(allLinkedContacts);
-    const phoneNumbers = this.extractUniquePhoneNumbers(allLinkedContacts);
-    const secondaryContactIds = allLinkedContacts
+    const emails = this.extractUniqueEmails(finalLinkedContacts);
+    const phoneNumbers = this.extractUniquePhoneNumbers(finalLinkedContacts);
+    const secondaryContactIds = finalLinkedContacts
       .filter(contact => contact.linkPrecedence === 'secondary')
       .map(contact => contact.id!)
       .filter(id => id !== undefined);
