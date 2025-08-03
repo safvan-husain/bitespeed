@@ -21,7 +21,7 @@ export const validateCreateContactRequest = (data: unknown) => {
   return createContactRequestSchema.parse(data);
 };
 
-class AppError extends Error {
+export class AppError extends Error {
     constructor(message: string, public statusCode: number) {
         super(message);
         this.statusCode = statusCode;

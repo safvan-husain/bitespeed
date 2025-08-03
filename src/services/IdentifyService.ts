@@ -1,5 +1,6 @@
 import { ContactRepository } from '../database/ContactRepository';
 import { Contact } from '../models/Contact';
+import { AppError } from '../validation/contacts.validation';
 
 export interface IdentifyRequest {
   email?: string | undefined;
@@ -27,7 +28,7 @@ export class IdentifyService {
 
     // Validate that at least one identifier is provided
     if (!email && !phoneNumber) {
-      throw new Error('Either email or phoneNumber must be provided');
+      throw new AppError('Either email or phoneNumber must be provided', 400);
     }
 
     // Find existing contacts by email and/or phone number
@@ -72,11 +73,65 @@ export class IdentifyService {
       };
     }
 
+    // Check if new data has both email and phone
+    const hasBothEmailAndPhone = email && phoneNumber;
+    
+    if (hasBothEmailAndPhone) {
+      // Check if existing contacts have only one matching identifier and are primary
+      const primaryContactsWithSingleMatch = uniqueContacts.filter(contact => {
+        if (contact.linkPrecedence !== 'primary') return false;
+        
+        // Check if this contact has only one of the identifiers (email or phone)
+        const hasEmail = contact.email && contact.email === email;
+        const hasPhone = contact.phoneNumber && contact.phoneNumber === phoneNumber;
+        
+        // Return true if contact has exactly one matching identifier
+        return (hasEmail && !hasPhone) || (hasPhone && !hasEmail);
+      });
+
+      if (primaryContactsWithSingleMatch.length > 0) {
+        // Create new primary contact with both email and phone
+        const newPrimaryContact = await this.contactRepository.create({
+          email,
+          phoneNumber,
+          linkPrecedence: 'primary'
+        });
+
+        // Convert existing primary contacts to secondary and link them to the new primary
+        for (const existingPrimary of primaryContactsWithSingleMatch) {
+          await this.contactRepository.update(existingPrimary.id!, {
+            linkPrecedence: 'secondary',
+            linkedId: newPrimaryContact.id!
+          });
+        }
+
+        // Get all linked contacts after the changes
+        const allLinkedContacts = await this.contactRepository.findLinkedContacts(newPrimaryContact.id!);
+
+        // Extract unique emails and phone numbers
+        const emails = this.extractUniqueEmails(allLinkedContacts);
+        const phoneNumbers = this.extractUniquePhoneNumbers(allLinkedContacts);
+        const secondaryContactIds = allLinkedContacts
+          .filter(contact => contact.linkPrecedence === 'secondary')
+          .map(contact => contact.id!)
+          .filter(id => id !== undefined);
+
+        return {
+          contact: {
+            primaryContatctId: newPrimaryContact.id!,
+            emails,
+            phoneNumbers,
+            secondaryContactIds
+          }
+        };
+      }
+    }
+
     // Find the primary contact and all linked contacts
     const primaryContact = uniqueContacts.find(contact => contact.linkPrecedence === 'primary');
     
     if (!primaryContact) {
-      throw new Error('No primary contact found in the existing contacts');
+      throw new AppError('No primary contact found in the existing contacts', 500);
     }
 
     // Get all linked contacts (including the primary contact)
