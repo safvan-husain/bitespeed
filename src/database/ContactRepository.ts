@@ -5,7 +5,12 @@ export class ContactRepository {
   async create(contact: ContactCreateInput): Promise<Contact> {
     const [result] = await pool.execute(
       'INSERT INTO Contact (phoneNumber, email, linkedId, linkPrecedence) VALUES (?, ?, ?, ?)',
-      [contact.phoneNumber, contact.email, contact.linkedId, contact.linkPrecedence]
+      [
+        contact.phoneNumber || null,
+        contact.email || null,
+        contact.linkedId || null,
+        contact.linkPrecedence
+      ]
     );
 
     const insertResult = result as any;
