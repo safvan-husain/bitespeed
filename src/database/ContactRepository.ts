@@ -7,7 +7,7 @@ export class ContactRepository {
       'INSERT INTO Contact (phoneNumber, email, linkedId, linkPrecedence) VALUES (?, ?, ?, ?)',
       [contact.phoneNumber, contact.email, contact.linkedId, contact.linkPrecedence]
     );
-    
+
     const insertResult = result as any;
     return this.findById(insertResult.insertId) as Promise<Contact>;
   }
@@ -17,7 +17,7 @@ export class ContactRepository {
       'SELECT * FROM Contact WHERE id = ? AND deletedAt IS NULL',
       [id]
     );
-    
+
     const contacts = rows as Contact[];
     return contacts.length > 0 ? contacts[0] as Contact : null;
   }
@@ -27,7 +27,7 @@ export class ContactRepository {
       'SELECT * FROM Contact WHERE email = ? AND deletedAt IS NULL ORDER BY createdAt ASC',
       [email]
     );
-    
+
     return rows as Contact[];
   }
 
@@ -36,7 +36,7 @@ export class ContactRepository {
       'SELECT * FROM Contact WHERE phoneNumber = ? AND deletedAt IS NULL ORDER BY createdAt ASC',
       [phoneNumber]
     );
-    
+
     return rows as Contact[];
   }
 
@@ -45,7 +45,7 @@ export class ContactRepository {
       'SELECT * FROM Contact WHERE linkedId = ? AND deletedAt IS NULL ORDER BY createdAt ASC',
       [linkedId]
     );
-    
+
     return rows as Contact[];
   }
 
@@ -53,7 +53,7 @@ export class ContactRepository {
     const [rows] = await pool.execute(
       'SELECT * FROM Contact WHERE linkPrecedence = "primary" AND deletedAt IS NULL ORDER BY createdAt ASC'
     );
-    
+
     return rows as Contact[];
   }
 
@@ -83,7 +83,7 @@ export class ContactRepository {
     }
 
     values.push(id);
-    
+
     await pool.execute(
       `UPDATE Contact SET ${updateFields.join(', ')} WHERE id = ? AND deletedAt IS NULL`,
       values
@@ -97,7 +97,7 @@ export class ContactRepository {
       'UPDATE Contact SET deletedAt = CURRENT_TIMESTAMP WHERE id = ? AND deletedAt IS NULL',
       [id]
     );
-    
+
     const updateResult = result as any;
     return updateResult.affectedRows > 0;
   }
@@ -106,7 +106,7 @@ export class ContactRepository {
     const [rows] = await pool.execute(
       'SELECT * FROM Contact WHERE deletedAt IS NULL ORDER BY createdAt ASC'
     );
-    
+
     return rows as Contact[];
   }
 
@@ -118,7 +118,7 @@ export class ContactRepository {
        ORDER BY linkPrecedence ASC, createdAt ASC`,
       [primaryId, primaryId]
     );
-    
+
     return rows as Contact[];
   }
 } 

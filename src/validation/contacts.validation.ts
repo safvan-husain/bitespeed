@@ -3,14 +3,14 @@ import { Response } from 'express';
 
 // Schema for creating a contact - requires either phoneNumber or email
 export const createContactRequestSchema = z.object({
-  phoneNumber: z.string().optional(),
-  email: z.string().email().optional(),
+    phoneNumber: z.string().optional(),
+    email: z.string().email().optional(),
 }).refine(
-  (data) => data.phoneNumber || data.email,
-  {
-    message: "Either phoneNumber or email is required",
-    path: ["phoneNumber", "email"], // This will show the error on both fields
-  }
+    (data) => data.phoneNumber || data.email,
+    {
+        message: "Either phoneNumber or email is required",
+        path: ["phoneNumber", "email"], // This will show the error on both fields
+    }
 );
 
 // Type inference for TypeScript
@@ -18,7 +18,7 @@ export type CreateContactRequest = z.infer<typeof createContactRequestSchema>;
 
 // Validation functions
 export const validateCreateContactRequest = (data: unknown) => {
-  return createContactRequestSchema.parse(data);
+    return createContactRequestSchema.parse(data);
 };
 
 export class AppError extends Error {
