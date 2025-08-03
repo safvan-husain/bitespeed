@@ -47,10 +47,24 @@ export class IdentifyService {
     const uniqueContacts = this.removeDuplicateContacts(existingContacts);
 
     if (uniqueContacts.length === 0) {
-      // No existing contacts found
+      // No existing contacts found, create a new primary contact
+      const createData: any = {
+        linkPrecedence: 'primary'
+      };
+      
+      if (email) {
+        createData.email = email;
+      }
+      
+      if (phoneNumber) {
+        createData.phoneNumber = phoneNumber;
+      }
+
+      const newContact = await this.contactRepository.create(createData);
+
       return {
         contact: {
-          primaryContatctId: 0,
+          primaryContatctId: newContact.id!,
           emails: email ? [email] : [],
           phoneNumbers: phoneNumber ? [phoneNumber] : [],
           secondaryContactIds: []
