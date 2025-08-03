@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { validateCreateContactRequest, onCatchError } from '../validation/contacts.validation';
+import { IdentifyService } from '../services/IdentifyService';
 
 export class IdentifyController {
   static async identify(req: Request, res: Response): Promise<void> {
@@ -7,12 +8,11 @@ export class IdentifyController {
       // Validate the request body
       const validatedData = validateCreateContactRequest(req.body);
       
-      // TODO: Add service call here later
-      // For now, just return the validated data
-      res.status(200).json({
-        message: 'Request validated successfully',
-        data: validatedData
-      });
+      // Use the IdentifyService to process the request
+      const identifyService = new IdentifyService();
+      const result = await identifyService.identify(validatedData);
+      
+      res.status(200).json(result);
     } catch (error) {
       onCatchError(error as Error, res);
     }

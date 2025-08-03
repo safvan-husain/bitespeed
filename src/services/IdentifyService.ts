@@ -1,0 +1,117 @@
+import { ContactRepository } from '../database/ContactRepository';
+import { Contact } from '../models/Contact';
+
+export interface IdentifyRequest {
+  email?: string | undefined;
+  phoneNumber?: string | undefined;
+}
+
+export interface IdentifyResponse {
+  contact: {
+    primaryContatctId: number;
+    emails: string[];
+    phoneNumbers: string[];
+    secondaryContactIds: number[];
+  };
+}
+
+export class IdentifyService {
+  private contactRepository: ContactRepository;
+
+  constructor() {
+    this.contactRepository = new ContactRepository();
+  }
+
+  async identify(request: IdentifyRequest): Promise<IdentifyResponse> {
+    const { email, phoneNumber } = request;
+
+    // Validate that at least one identifier is provided
+    if (!email && !phoneNumber) {
+      throw new Error('Either email or phoneNumber must be provided');
+    }
+
+    // Find existing contacts by email and/or phone number
+    const existingContacts: Contact[] = [];
+
+    if (email) {
+      const emailContacts = await this.contactRepository.findByEmail(email);
+      existingContacts.push(...emailContacts);
+    }
+
+    if (phoneNumber) {
+      const phoneContacts = await this.contactRepository.findByPhoneNumber(phoneNumber);
+      existingContacts.push(...phoneContacts);
+    }
+
+    // Remove duplicates based on contact ID
+    const uniqueContacts = this.removeDuplicateContacts(existingContacts);
+
+    if (uniqueContacts.length === 0) {
+      // No existing contacts found
+      return {
+        contact: {
+          primaryContatctId: 0,
+          emails: email ? [email] : [],
+          phoneNumbers: phoneNumber ? [phoneNumber] : [],
+          secondaryContactIds: []
+        }
+      };
+    }
+
+    // Find the primary contact and all linked contacts
+    const primaryContact = uniqueContacts.find(contact => contact.linkPrecedence === 'primary');
+    
+    if (!primaryContact) {
+      throw new Error('No primary contact found in the existing contacts');
+    }
+
+    // Get all linked contacts (including the primary contact)
+    const allLinkedContacts = await this.contactRepository.findLinkedContacts(primaryContact.id!);
+
+    // Extract unique emails and phone numbers
+    const emails = this.extractUniqueEmails(allLinkedContacts);
+    const phoneNumbers = this.extractUniquePhoneNumbers(allLinkedContacts);
+    const secondaryContactIds = allLinkedContacts
+      .filter(contact => contact.linkPrecedence === 'secondary')
+      .map(contact => contact.id!)
+      .filter(id => id !== undefined);
+
+    return {
+      contact: {
+        primaryContatctId: primaryContact.id!,
+        emails,
+        phoneNumbers,
+        secondaryContactIds
+      }
+    };
+  }
+
+  private removeDuplicateContacts(contacts: Contact[]): Contact[] {
+    const seen = new Set<number>();
+    return contacts.filter(contact => {
+      if (contact.id && seen.has(contact.id)) {
+        return false;
+      }
+      if (contact.id) {
+        seen.add(contact.id);
+      }
+      return true;
+    });
+  }
+
+  private extractUniqueEmails(contacts: Contact[]): string[] {
+    const emails = contacts
+      .map(contact => contact.email)
+      .filter(email => email !== undefined && email !== null && email !== '') as string[];
+    
+    return [...new Set(emails)];
+  }
+
+  private extractUniquePhoneNumbers(contacts: Contact[]): string[] {
+    const phoneNumbers = contacts
+      .map(contact => contact.phoneNumber)
+      .filter(phone => phone !== undefined && phone !== null && phone !== '') as string[];
+    
+    return [...new Set(phoneNumbers)];
+  }
+} 
