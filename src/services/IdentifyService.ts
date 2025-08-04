@@ -68,15 +68,86 @@ export class IdentifyService {
             };
         }
 
-    return {
-      contact: {
-        primaryContatctId: 0,
-        emails: [],
-        phoneNumbers: [],
-        secondaryContactIds: []
-      }
-    };
-  }
+
+
+        let idsToUpdateToSecondary: number[] = [];
+        let allRelated: Contact[] = await this.getAllRelatedContacts(uniqueContacts);
+
+        if(allRelated.length === 0) {
+            throw Error('No related contacts found');
+        }
+
+        const firstContact = allRelated[0] as Contact;
+        let primaryId: number = firstContact.id!;
+        let oldestDate: Date = firstContact.createdAt!;
+
+        for (const curr of allRelated) {
+            if (curr.linkPrecedence === 'primary') {
+                if(oldestDate.getTime() > curr.createdAt!.getTime()) {
+                    oldestDate = curr.createdAt!;
+                    primaryId = curr.id!;
+                }
+                idsToUpdateToSecondary.push(curr.id!);
+            }
+        }
+
+        if(!primaryId) {
+            throw Error('No primary Id found');
+        }
+
+        for (const id of idsToUpdateToSecondary) {
+            if(id === primaryId) continue;
+            await this.contactRepository.update(id, {linkPrecedence: 'secondary', linkedId: primaryId!})
+        }
+
+        let primaryContatctId: number = primaryId!;
+        let secondaryContactIds = [];
+
+        const uniqueEmails: Set<string> = new Set();
+        const uniquePhones: Set<string> = new Set();
+
+        for (const curr of allRelated) {
+            if(curr.id != primaryId) {
+                secondaryContactIds.push(curr.id!);
+            }
+            if(curr.email) {
+                uniqueEmails.add(curr.email!);
+            }
+
+            if(curr.phoneNumber !== null) {
+                uniquePhones.add(curr.phoneNumber!);
+            }
+        }
+
+        const isNewEmail = email && !uniqueEmails.has(email);
+        const isNewPhone = phoneNumber && !uniquePhones.has(phoneNumber);
+
+        if (isNewEmail || isNewPhone) {
+            let newOne: ContactCreateInput = {
+                linkPrecedence: 'secondary',
+                linkedId : primaryId!,
+            };
+            if(email) {
+                newOne.email = email;
+                uniqueEmails.add(email!);
+            }
+            if(phoneNumber) {
+                newOne.phoneNumber = phoneNumber;
+                uniquePhones.add(phoneNumber!);
+            }
+
+            await this.contactRepository.create(newOne);
+        }
+
+        return {
+            contact: {
+                primaryContatctId: primaryContatctId,
+                emails: [...uniqueEmails],
+                phoneNumbers: [...uniquePhones],
+                secondaryContactIds: secondaryContactIds
+            }
+        };
+    }
 
     private removeDuplicateContacts(contacts: Contact[]): Contact[] {
         const seen = new Set<number>();
