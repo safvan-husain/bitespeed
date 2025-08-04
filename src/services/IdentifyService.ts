@@ -58,30 +58,12 @@ export class IdentifyService {
       };
     }
 
-    // Find the primary contact and all linked contacts
-    const primaryContact = uniqueContacts.find(contact => contact.linkPrecedence === 'primary');
-    
-    if (!primaryContact) {
-      throw new Error('No primary contact found in the existing contacts');
-    }
-
-    // Get all linked contacts (including the primary contact)
-    const allLinkedContacts = await this.contactRepository.findLinkedContacts(primaryContact.id!);
-
-    // Extract unique emails and phone numbers
-    const emails = this.extractUniqueEmails(allLinkedContacts);
-    const phoneNumbers = this.extractUniquePhoneNumbers(allLinkedContacts);
-    const secondaryContactIds = allLinkedContacts
-      .filter(contact => contact.linkPrecedence === 'secondary')
-      .map(contact => contact.id!)
-      .filter(id => id !== undefined);
-
     return {
       contact: {
-        primaryContatctId: primaryContact.id!,
-        emails,
-        phoneNumbers,
-        secondaryContactIds
+        primaryContatctId: 0,
+        emails: [],
+        phoneNumbers: [],
+        secondaryContactIds: []
       }
     };
   }
