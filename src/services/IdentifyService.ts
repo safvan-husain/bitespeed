@@ -46,17 +46,27 @@ export class IdentifyService {
         // Remove duplicates based on contact ID
         const uniqueContacts = this.removeDuplicateContacts(existingContacts);
 
-    if (uniqueContacts.length === 0) {
-      // No existing contacts found
-      return {
-        contact: {
-          primaryContatctId: 0,
-          emails: email ? [email] : [],
-          phoneNumbers: phoneNumber ? [phoneNumber] : [],
-          secondaryContactIds: []
+        if (uniqueContacts.length === 0) {
+            let input: any = {
+                linkPrecedence: 'primary',
+            };
+            if(email) {
+                input.email =  email;
+            }
+            if(phoneNumber) {
+                input.phoneNumber = phoneNumber
+            }
+            let result = await this.contactRepository.create(input as ContactCreateInput);
+            // No existing contacts found
+            return {
+                contact: {
+                    primaryContatctId: result.id!,
+                    emails: email ? [email] : [],
+                    phoneNumbers: phoneNumber ? [phoneNumber] : [],
+                    secondaryContactIds: []
+                }
+            };
         }
-      };
-    }
 
     return {
       contact: {
