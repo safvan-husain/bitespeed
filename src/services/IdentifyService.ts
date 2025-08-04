@@ -73,7 +73,7 @@ export class IdentifyService {
             };
         }
 
-        // Check if new data has both email and phone
+        // Check if new data has both email and phone, unless both exists, we don't have any new information, so no need to save this.
         const hasBothEmailAndPhone = email && phoneNumber;
 
         if (hasBothEmailAndPhone) {
@@ -82,60 +82,45 @@ export class IdentifyService {
                 if (contact.linkPrecedence !== 'primary') return false;
 
                 // Check if this contact has only one of the identifiers (email or phone)
-                const hasEmail = contact.email && contact.email === email;
-                const hasPhone = contact.phoneNumber && contact.phoneNumber === phoneNumber;
+                const hasEmailOnlyExist = contact.email && contact.email === email && !contact.phoneNumber;
+                const hasPhoneOnlyExist = contact.phoneNumber && contact.phoneNumber === phoneNumber && !contact.email;
 
                 // Return true if contact has exactly one matching identifier
-                return (hasEmail && !hasPhone) || (hasPhone && !hasEmail);
+                return (hasEmailOnlyExist && !hasPhoneOnlyExist) || (hasPhoneOnlyExist && !hasEmailOnlyExist);
             });
 
+            // Also get contacts who have either one match, but the other one could exist (not just only one identifier)
+            const primaryContactsWithEitherMatch = uniqueContacts.filter(contact => {
+                if (contact.linkPrecedence !== 'primary') return false;
+                // Match if either email or phone matches, regardless of whether the other exists
+                return (contact.email === email || contact.phoneNumber === phoneNumber);
+            });
+
+
+            // If we have primary contacts with single match, we need to merge them under a single primary
             if (primaryContactsWithSingleMatch.length > 0) {
-                // Create new primary contact with both email and phone
-                const newPrimaryContact = await this.contactRepository.create({
+                let primaryContact;
+
+                if (primaryContactsWithEitherMatch.length > 0) {
+                    primaryContact = primaryContactsWithEitherMatch[0];
+                } else {
+                    primaryContact = await this.contactRepository.create({
                     email,
                     phoneNumber,
                     linkPrecedence: 'primary'
                 });
+                }
 
                 // Convert existing primary contacts to secondary and link them to the new primary
                 for (const existingPrimary of primaryContactsWithSingleMatch) {
                     await this.contactRepository.update(existingPrimary.id!, {
                         linkPrecedence: 'secondary',
-                        linkedId: newPrimaryContact.id!
+                        linkedId: primaryContact!.id!
                     });
                 }
 
                 // Get all linked contacts after the changes
-                const allLinkedContacts = await this.contactRepository.findLinkedContacts(newPrimaryContact.id!);
-
-                // Extract unique emails and phone numbers
-                const emails = this.extractUniqueEmails(allLinkedContacts);
-                const phoneNumbers = this.extractUniquePhoneNumbers(allLinkedContacts);
-                const secondaryContactIds = allLinkedContacts
-                    .filter(contact => contact.linkPrecedence === 'secondary')
-                    .map(contact => contact.id!)
-                    .filter(id => id !== undefined);
-
-                return {
-                    contact: {
-                        primaryContatctId: newPrimaryContact.id!,
-                        emails,
-                        phoneNumbers,
-                        secondaryContactIds
-                    }
-                };
-            }
-        }
-
-        // Find the primary contact and all linked contacts
-        const primaryContact = uniqueContacts.find(contact => contact.linkPrecedence === 'primary');
-
-        if (!primaryContact) {
-            throw new AppError('No primary contact found in the existing contacts', 500);
-        }
-
-        // Get all linked contacts (including the primary contact)
-        const allLinkedContacts = await this.contactRepository.findLinkedContacts(primaryContact.id!);
+                const allLinkedContacts = await this.contactRepository.findLinkedContacts(primaryContact!.id!);
 
         // Check if we need to create a new secondary contact
         let newSecondaryContact: Contact | null = null;
@@ -146,7 +131,7 @@ export class IdentifyService {
         if (hasNewEmail || hasNewPhone) {
             const createData: any = {
                 linkPrecedence: 'secondary',
-                linkedId: primaryContact.id
+                        linkedId: primaryContact!.id
             };
 
             if (hasNewEmail) {
@@ -163,13 +148,40 @@ export class IdentifyService {
         // Get updated list of linked contacts if we created a new one
         let finalLinkedContacts = allLinkedContacts;
         if (newSecondaryContact) {
-            finalLinkedContacts = await this.contactRepository.findLinkedContacts(primaryContact.id!);
+                    finalLinkedContacts = await this.contactRepository.findLinkedContacts(primaryContact!.id!);
         }
 
         // Extract unique emails and phone numbers
         const emails = this.extractUniqueEmails(finalLinkedContacts);
         const phoneNumbers = this.extractUniquePhoneNumbers(finalLinkedContacts);
         const secondaryContactIds = finalLinkedContacts
+            .filter(contact => contact.linkPrecedence === 'secondary')
+            .map(contact => contact.id!)
+            .filter(id => id !== undefined);
+
+
+                return {
+                    contact: {
+                        primaryContatctId: primaryContact!.id!,
+                        emails,
+                        phoneNumbers,
+                        secondaryContactIds
+                    }
+                };
+            }
+        }
+
+        // If we reach here, we have existing contacts but no new information to add
+        // Return the existing contact information
+        const primaryContact = uniqueContacts.find(contact => contact.linkPrecedence === 'primary');
+        if (!primaryContact) {
+            throw new AppError('No primary contact found', 500);
+        }
+
+        const allLinkedContacts = await this.contactRepository.findLinkedContacts(primaryContact.id!);
+        const emails = this.extractUniqueEmails(allLinkedContacts);
+        const phoneNumbers = this.extractUniquePhoneNumbers(allLinkedContacts);
+        const secondaryContactIds = allLinkedContacts
             .filter(contact => contact.linkPrecedence === 'secondary')
             .map(contact => contact.id!)
             .filter(id => id !== undefined);
