@@ -1,12 +1,12 @@
 export interface Contact {
   id?: number;
-  phoneNumber?: string;
-  email?: string;
-  linkedId?: number;
+  phoneNumber: string | null;
+  email: string | null;
+  linkedId: number | null;
   linkPrecedence: 'primary' | 'secondary';
-  createdAt?: Date;
-  updatedAt?: Date;
-  deletedAt?: Date;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+  deletedAt: Date | null;
 }
 
 export interface ContactCreateInput {
