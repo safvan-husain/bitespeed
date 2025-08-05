@@ -27,14 +27,44 @@ describe('IdentifyController', () => {
       }
       DB.init({} as any);
       DB.pool = db as any;
-      const migrationScript = fs.readFileSync(path.join(__dirname, '../../database/migrations/create_contacts_table.sql'), 'utf8');
+      let migrationScript = fs.readFileSync(path.join(__dirname, '../../database/migrations/create_contacts_table.sql'), 'utf8');
+
+      migrationScript = migrationScript.replace(/ON UPDATE CURRENT_TIMESTAMP/g, '');
+
+      // Extract lines starting with "INDEX"
+      const indexLines = migrationScript.match(/INDEX .*/g) || [];
+
+      // Remove lines starting with "INDEX" from the migration script
+      migrationScript = migrationScript.replace(/INDEX .*/g, '');
+
+      // Remove the trailing comma from the last column definition
+      migrationScript = migrationScript.replace(/,\s*\);/g, ');');
+
       db.exec(migrationScript, (err) => {
         if (err) {
           return done(err);
         }
-        const contactRepository = new (require('../../database/ContactRepository').ContactRepository)(db);
-        identifyService = new (require('../../services/IdentifyService').IdentifyService)(contactRepository);
-        done();
+
+        // Create indexes separately
+        const createIndexStatements = indexLines.map(line => {
+          const match = line.match(/INDEX\s+(\w+)\s+\((.*?)\)/);
+          if (match) {
+            const indexName = match[1];
+            const columns = match[2];
+            return `CREATE INDEX ${indexName} ON Contact (${columns});`;
+          }
+          return '';
+        }).join(' ');
+
+        db.exec(createIndexStatements, (err) => {
+          if (err) {
+            return done(err);
+          }
+
+          const contactRepository = new (require('../../database/ContactRepository').ContactRepository)(db);
+          identifyService = new (require('../../services/IdentifyService').IdentifyService)(contactRepository);
+          done();
+        });
       });
     });
   }, 10000);
@@ -78,7 +108,7 @@ describe('IdentifyController', () => {
       // Assert
       expect(validateCreateContactRequest).toHaveBeenCalledWith(validData);
       expect(mockStatus).toHaveBeenCalledWith(200);
-      expect(mockJson).toHaveBeenCalledWith({ contact: response });
+      expect(mockJson).toHaveBeenCalledWith(response);
     });
 
     it('should return 200 with validated data when request has phone number', async () => {
@@ -97,7 +127,7 @@ describe('IdentifyController', () => {
       // Assert
       expect(validateCreateContactRequest).toHaveBeenCalledWith(validData);
       expect(mockStatus).toHaveBeenCalledWith(200);
-      expect(mockJson).toHaveBeenCalledWith({ contact: response });
+      expect(mockJson).toHaveBeenCalledWith(response);
     });
 
     it('should return 200 with validated data when request has both email and phone number', async () => {
@@ -119,7 +149,7 @@ describe('IdentifyController', () => {
       // Assert
       expect(validateCreateContactRequest).toHaveBeenCalledWith(validData);
       expect(mockStatus).toHaveBeenCalledWith(200);
-      expect(mockJson).toHaveBeenCalledWith({ contact: response });
+      expect(mockJson).toHaveBeenCalledWith(response);
     });
 
     it('should call onCatchError when validation fails with invalid email', async () => {

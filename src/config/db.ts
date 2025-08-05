@@ -1,6 +1,6 @@
 import mysql from 'mysql2/promise';
 
-let pool: mysql.Pool;
+let pool: mysql.Pool | any;
 
 export const DB = {
   init: (config?: mysql.PoolOptions) => {
@@ -21,6 +21,9 @@ export const DB = {
       throw new Error('DB not initialized');
     }
     return pool;
+  },
+  set pool(newPool: any) {
+    pool = newPool;
   },
   query: (sql: string, params?: any[]) => pool.query(sql, params),
 };

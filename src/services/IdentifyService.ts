@@ -81,12 +81,12 @@ export class IdentifyService {
 
         const firstContact = allRelated[0] as Contact;
         let primaryId: number = firstContact.id!;
-        let oldestDate: Date = firstContact.createdAt!;
+        let oldestDate: Date = new Date(firstContact.createdAt!);
 
         for (const curr of allRelated) {
             if (curr.linkPrecedence === 'primary') {
-                if(oldestDate.getTime() > curr.createdAt!.getTime()) {
-                    oldestDate = curr.createdAt!;
+                if(oldestDate.getTime() > new Date(curr.createdAt!).getTime()) {
+                    oldestDate = new Date(curr.createdAt!);
                     primaryId = curr.id!;
                 }
                 idsToUpdateToSecondary.push(curr.id!);
