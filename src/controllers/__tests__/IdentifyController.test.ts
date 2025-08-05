@@ -1,7 +1,10 @@
 import { Request, Response } from 'express';
 import { IdentifyController } from '../IdentifyController';
-import { jest, describe, it, expect, beforeEach } from '@jest/globals';
-
+import { jest, describe, it, expect, beforeEach, beforeAll, afterAll } from '@jest/globals';
+import { DB } from '../../config/db';
+import * as fs from 'fs';
+import * as path from 'path';
+import sqlite3 from 'sqlite3';
 
 // Mock the validation function
 jest.mock('../../validation/contacts.validation', () => ({
@@ -14,6 +17,32 @@ describe('IdentifyController', () => {
   let mockResponse: Partial<Response>;
   let mockJson: jest.Mock;
   let mockStatus: jest.Mock;
+  let db: sqlite3.Database;
+  let identifyService: any;
+
+  beforeAll((done) => {
+    db = new sqlite3.Database(':memory:', (err) => {
+      if (err) {
+        return done(err);
+      }
+      DB.init({} as any);
+      DB.pool = db as any;
+      const migrationScript = fs.readFileSync(path.join(__dirname, '../../database/migrations/create_contacts_table.sql'), 'utf8');
+      db.exec(migrationScript, (err) => {
+        if (err) {
+          return done(err);
+        }
+        const contactRepository = new (require('../../database/ContactRepository').ContactRepository)(db);
+        identifyService = new (require('../../services/IdentifyService').IdentifyService)(contactRepository);
+        done();
+      });
+    });
+  }, 10000);
+
+  afterAll((done) => {
+    db.close(done);
+  });
+
 
   beforeEach(() => {
     mockJson = jest.fn().mockReturnThis();
@@ -41,16 +70,15 @@ describe('IdentifyController', () => {
       
       mockRequest.body = validData;
 
+      const response = await identifyService.identify(validData);
+
       // Act
       await IdentifyController.identify(mockRequest as Request, mockResponse as Response);
 
       // Assert
       expect(validateCreateContactRequest).toHaveBeenCalledWith(validData);
       expect(mockStatus).toHaveBeenCalledWith(200);
-      expect(mockJson).toHaveBeenCalledWith({
-        message: 'Request validated successfully',
-        data: validData,
-      });
+      expect(mockJson).toHaveBeenCalledWith({ contact: response });
     });
 
     it('should return 200 with validated data when request has phone number', async () => {
@@ -61,16 +89,15 @@ describe('IdentifyController', () => {
       
       mockRequest.body = validData;
 
+      const response = await identifyService.identify(validData);
+
       // Act
       await IdentifyController.identify(mockRequest as Request, mockResponse as Response);
 
       // Assert
       expect(validateCreateContactRequest).toHaveBeenCalledWith(validData);
       expect(mockStatus).toHaveBeenCalledWith(200);
-      expect(mockJson).toHaveBeenCalledWith({
-        message: 'Request validated successfully',
-        data: validData,
-      });
+      expect(mockJson).toHaveBeenCalledWith({ contact: response });
     });
 
     it('should return 200 with validated data when request has both email and phone number', async () => {
@@ -84,16 +111,15 @@ describe('IdentifyController', () => {
       
       mockRequest.body = validData;
 
+      const response = await identifyService.identify(validData);
+
       // Act
       await IdentifyController.identify(mockRequest as Request, mockResponse as Response);
 
       // Assert
       expect(validateCreateContactRequest).toHaveBeenCalledWith(validData);
       expect(mockStatus).toHaveBeenCalledWith(200);
-      expect(mockJson).toHaveBeenCalledWith({
-        message: 'Request validated successfully',
-        data: validData,
-      });
+      expect(mockJson).toHaveBeenCalledWith({ contact: response });
     });
 
     it('should call onCatchError when validation fails with invalid email', async () => {

@@ -72,8 +72,6 @@ export class IdentifyService {
             };
         }
 
-
-
         let idsToUpdateToSecondary: number[] = [];
         let allRelated: Contact[] = await this.getAllRelatedContacts(uniqueContacts);
 
@@ -187,20 +185,4 @@ export class IdentifyService {
         // Remove duplicates
         return this.removeDuplicateContacts(allContacts);
     }
-
-    private extractUniqueEmails(contacts: Contact[]): string[] {
-        const emails = contacts
-            .map(contact => contact.email)
-            .filter(email => email !== undefined && email !== null && email !== '') as string[];
-
-        return [...new Set(emails)];
-    }
-
-    private extractUniquePhoneNumbers(contacts: Contact[]): string[] {
-        const phoneNumbers = contacts
-            .map(contact => contact.phoneNumber)
-            .filter(phone => phone !== undefined && phone !== null && phone !== '') as string[];
-
-        return [...new Set(phoneNumbers)];
-    }
-} 
+}

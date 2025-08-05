@@ -17,7 +17,10 @@
     "@types/express": "^5.0.3",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.1.0",
+    "@types/sqlite3": "^3.1.11",
     "jest": "^30.0.5",
+    "mysql-memory-server": "^1.11.0",
+    "sqlite3": "^5.1.7",
     "ts-jest": "^29.4.0",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.2"

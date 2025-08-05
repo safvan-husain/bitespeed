@@ -1,3 +1,7 @@
 node_modules
 .env
 coverage
+/.idea/material_theme_project_new.xml
+/src/__tests__/README.md
+/.idea/vcs.xml
+/.idea/workspace.xml
