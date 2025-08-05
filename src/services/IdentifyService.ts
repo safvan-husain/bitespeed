@@ -35,12 +35,16 @@ export class IdentifyService {
 
         if (email) {
             const emailContacts = await this.contactRepository.findByEmail(email);
-            existingContacts.push(...emailContacts);
+            if (emailContacts) {
+                existingContacts.push(...emailContacts);
+            }
         }
 
         if (phoneNumber) {
             const phoneContacts = await this.contactRepository.findByPhoneNumber(phoneNumber);
-            existingContacts.push(...phoneContacts);
+            if (phoneContacts) {
+                existingContacts.push(...phoneContacts);
+            }
         }
 
         // Remove duplicates based on contact ID
